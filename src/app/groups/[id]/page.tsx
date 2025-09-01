@@ -26,40 +26,46 @@ export default function GroupDetailPage() {
     if (!supabase || !groupId) return;
     let active = true;
     async function fetchAll() {
+      if (!supabase) return; // Additional null check
       setLoading(true);
       
-      // First fetch group, expenses, and members
-      const [{ data: g }, { data: e }, { data: m }] = await Promise.all([
-        supabase.from("app_groups").select("*").eq("id", groupId).single(),
-        supabase
-          .from("app_expenses")
+      try {
+        // First fetch group, expenses, and members
+        const [{ data: g }, { data: e }, { data: m }] = await Promise.all([
+          supabase.from("app_groups").select("*").eq("id", groupId).single(),
+          supabase
+            .from("app_expenses")
+            .select("*")
+            .eq("group_id", groupId)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("app_group_members")
+            .select("*")
+            .eq("group_id", groupId)
+            .order("joined_at", { ascending: true }),
+        ]);
+        
+        if (!active) return;
+        
+        // Then fetch splits using the expense IDs we just got
+        const expenseIds = (e as AppExpense[])?.map(exp => exp.id) ?? [];
+        const { data: s } = await supabase
+          .from("app_expense_splits")
           .select("*")
-          .eq("group_id", groupId)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("app_group_members")
-          .select("*")
-          .eq("group_id", groupId)
-          .order("joined_at", { ascending: true }),
-      ]);
-      
-      if (!active) return;
-      
-      // Then fetch splits using the expense IDs we just got
-      const expenseIds = (e as AppExpense[])?.map(exp => exp.id) ?? [];
-      const { data: s } = await supabase
-        .from("app_expense_splits")
-        .select("*")
-        .in("expense_id", expenseIds)
-        .order("created_at", { ascending: true });
-      
-      if (!active) return;
-      
-      setGroup((g as AppGroup) ?? null);
-      setExpenses((e as AppExpense[]) ?? []);
-      setMembers((m as AppGroupMember[]) ?? []);
-      setExpenseSplits((s as AppExpenseSplit[]) ?? []);
-      setLoading(false);
+          .in("expense_id", expenseIds)
+          .order("created_at", { ascending: true });
+        
+        if (!active) return;
+        
+        setGroup((g as AppGroup) ?? null);
+        setExpenses((e as AppExpense[]) ?? []);
+        setMembers((m as AppGroupMember[]) ?? []);
+        setExpenseSplits((s as AppExpenseSplit[]) ?? []);
+      } catch (error) {
+        console.error('Error fetching group data:', error);
+      } finally {
+        setLoading(false);
+      }
     }
     fetchAll();
     return () => {

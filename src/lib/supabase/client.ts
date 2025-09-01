@@ -16,7 +16,6 @@ export function getSupabaseClient(): SupabaseClient | null {
 
   if (!url || !anonKey) {
     if (typeof window !== "undefined") {
-      // eslint-disable-next-line no-console
       console.warn(
         "Supabase env vars missing. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local"
       );
